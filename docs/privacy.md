@@ -16,7 +16,9 @@ Keychain items, auth files, logs, databases, or environment variables.
 - A [CLIProxyAPI hub](cliproxyapi.md)'s management key lives in `com.ganidhu.tokencentral.cliproxy-hubs`
   and is deleted with the hub. Hub accounts hold no token.
 - Account names, the layout, settings, and the last fetched usage live in the app's preferences.
-- Provider responses are never written to disk. Nothing syncs to iCloud.
+- Provider responses are never written to disk. The public model price list used for Cost estimates is
+  cached at Application Support/TokenCentral/model-prices.json; fetching it sends no account data.
+  Nothing syncs to iCloud.
 - The [`tokencentral` command](cli.md) reads only that last fetched usage. It makes no network request
   and reads no Keychain item.
 - A [proxy](proxy.md) password stays in your `~/.tokencentral/config.json`. TokenCentral reads it but never

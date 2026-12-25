@@ -58,8 +58,11 @@ enum TotalSpendMetric: String, CaseIterable, Identifiable, Sendable {
 /// One provider kind's contribution to a period's total: dollars and tokens summed across its accounts.
 struct TotalSpendSlice: Identifiable, Equatable {
     let kind: ProviderKind
+    /// What the provider reported, or an estimate from token counts when it reported no dollars.
     let amountUSD: Double
     let tokenCount: Double
+    /// Whether `amountUSD` was estimated from token counts at public list prices instead of reported.
+    var estimated: Bool = false
 
     var id: String { kind.rawValue }
 
@@ -75,6 +78,7 @@ struct TotalSpendSlice: Identifiable, Equatable {
 struct TotalSpendProjectedSlice: Identifiable, Equatable {
     let kind: ProviderKind
     let displayAmount: Double
+    var estimated: Bool = false
 
     var id: String { kind.rawValue }
 }
@@ -121,7 +125,9 @@ struct TotalSpend: Equatable {
         }
 
         let projected = ranked.map {
-            TotalSpendProjectedSlice(kind: $0.slice.kind, displayAmount: $0.display)
+            TotalSpendProjectedSlice(
+                kind: $0.slice.kind, displayAmount: $0.display, estimated: metric == .tokens ? false : $0.slice.estimated
+            )
         }
 
         let center: Double
@@ -150,15 +156,21 @@ enum TotalSpendAggregator {
     static func total(
         for period: TotalSpendPeriod,
         accounts: [Provider],
-        snapshots: [String: ProviderSnapshot]
+        snapshots: [String: ProviderSnapshot],
+        pricing: ModelPriceBook? = nil
     ) -> TotalSpend {
         var dollars: [ProviderKind: Double] = [:]
         var tokens: [ProviderKind: Double] = [:]
+        var estimated: Set<ProviderKind> = []
         for account in accounts {
             guard let history = snapshots[account.id]?.usageHistory else { continue }
-            let totals = history.summary(over: period.window).usage.totals
+            let usage = history.summary(over: period.window).usage
+            let totals = usage.totals
             if let spend = totals[.spend], spend > 0 {
                 dollars[account.kind, default: 0] += spend
+            } else if let pricing, let estimate = pricing.estimatedCost(of: usage) {
+                dollars[account.kind, default: 0] += estimate
+                estimated.insert(account.kind)
             }
             if let count = totals[.tokens], count > 0 {
                 tokens[account.kind, default: 0] += count
@@ -166,7 +178,10 @@ enum TotalSpendAggregator {
         }
         let kinds = Set(dollars.keys).union(tokens.keys)
         let slices = kinds.map { kind in
-            TotalSpendSlice(kind: kind, amountUSD: dollars[kind] ?? 0, tokenCount: tokens[kind] ?? 0)
+            TotalSpendSlice(
+                kind: kind, amountUSD: dollars[kind] ?? 0, tokenCount: tokens[kind] ?? 0,
+                estimated: estimated.contains(kind)
+            )
         }
         return TotalSpend(period: period, slices: slices)
     }

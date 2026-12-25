@@ -41,9 +41,11 @@ on the `tauri-legacy` branch. `main` ships via `.github/workflows/release.yml` (
   or accounts from other tools, and never read their files, Keychain items, SQLite databases, or
   environment variables.
 - Each account has one provider runtime. The runtime reads provider usage and maps it to
-  dashboard metrics. Do not add log scanning, spend estimates, or external pricing; the one exception
-  is ChatGPT's credits, priced at 4¢ each in `CodexUsageMapper`.
-- The dashboard shows provider-supplied limits and dollar values only. Provider and account order is
+  dashboard metrics. Do not add log scanning. The only spend estimates are token-priced costs from
+  public model list prices (`ModelPricing.swift`), used when a provider reports tokens but no dollars
+  and marked as estimated, and ChatGPT's credits, priced at 4¢ each in `CodexUsageMapper`.
+- The dashboard shows provider-supplied limits and dollar values, plus the marked cost estimates above.
+  Provider and account order is
   the user's saved order; a provider's first account goes to the bottom, and a new account goes to the
   bottom of its provider's accounts, in the order they were added. Never sort providers or accounts by
   catalog order or name.

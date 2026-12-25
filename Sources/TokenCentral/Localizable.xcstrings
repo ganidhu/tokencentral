@@ -1056,6 +1056,16 @@
         }
       }
     },
+    "Costs for %@ are estimated from public API prices.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@ 的费用是根据公开 API 价格估算的。"
+          }
+        }
+      }
+    },
     "Could not start the sign-in callback: %@": {
       "localizations": {
         "zh-Hans": {

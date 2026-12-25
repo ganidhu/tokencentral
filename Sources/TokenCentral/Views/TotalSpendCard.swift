@@ -17,6 +17,8 @@ struct TotalSpendCard: View {
     @AppStorage(TotalSpendSetting.periodKey) private var periodRawValue = TotalSpendPeriod.today.rawValue
     /// The selected metric (Cost / Cost/MTok / Tokens) survives the same way.
     @AppStorage(TotalSpendSetting.metricKey) private var metricRawValue = TotalSpendMetric.cost.rawValue
+    /// Prices used to estimate providers that report tokens but no dollars.
+    @State private var priceStore = ModelPriceStore.shared
 
     private var period: TotalSpendPeriod {
         TotalSpendPeriod(rawValue: periodRawValue) ?? .today
@@ -32,7 +34,9 @@ struct TotalSpendCard: View {
     }
 
     private var total: TotalSpend {
-        TotalSpendAggregator.total(for: period, accounts: accounts, snapshots: dataStore.snapshots)
+        TotalSpendAggregator.total(
+            for: period, accounts: accounts, snapshots: dataStore.snapshots, pricing: priceStore.book
+        )
     }
 
     private var projection: TotalSpendProjection {
@@ -44,6 +48,7 @@ struct TotalSpendCard: View {
             header
             card
         }
+        .task { await priceStore.refreshIfNeeded() }
     }
 
     // MARK: - Header
@@ -98,8 +103,12 @@ struct TotalSpendCard: View {
     /// total reflects.
     private var infoTooltip: String {
         let kinds = projection.slices.map(\.kind.displayName)
-        guard !kinds.isEmpty else { return String(localized: "Totals across every provider that reports usage history.") }
-        return String(localized: "Only includes \(kinds.formatted(.list(type: .and))).")
+        let base = kinds.isEmpty
+            ? String(localized: "Totals across every provider that reports usage history.")
+            : String(localized: "Only includes \(kinds.formatted(.list(type: .and))).")
+        let estimated = projection.slices.filter(\.estimated).map(\.kind.displayName)
+        guard !estimated.isEmpty else { return base }
+        return base + " " + String(localized: "Costs for \(estimated.formatted(.list(type: .and))) are estimated from public API prices.")
     }
 
     // MARK: - Card
@@ -228,8 +237,9 @@ struct TotalSpendRingContent: View {
     /// totals) never force a long one-liner into the hole.
     private var centerLabel: some View {
         let center = MetricFormatter.totalSpendRingCenter(projection.centerValue, metric: projection.metric)
+        let prefix = projection.slices.contains(where: \.estimated) ? "~" : ""
         return VStack(spacing: 1) {
-            Text(center.primary)
+            Text(prefix + center.primary)
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .foregroundStyle(.primary)
                 .monospacedDigit()
@@ -266,10 +276,16 @@ struct TotalSpendRingContent: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
+            if slice.estimated {
+                Text(verbatim: "est.")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
             Spacer(minLength: 8)
             // Tokens always abbreviate in the legend (12.4M), matching spend rows elsewhere —
             // `.full` would spill every digit. Cost modes keep cents via `.row` / `.full`.
-            Text(formatValue(slice.displayAmount, style: legendValueStyle))
+            Text((slice.estimated ? "~" : "") + formatValue(slice.displayAmount, style: legendValueStyle))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()

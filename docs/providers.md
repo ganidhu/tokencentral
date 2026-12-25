@@ -2,9 +2,11 @@
 
 How each provider signs in and what its card shows.
 
-- Every value comes from the provider. The one estimate is ChatGPT's credits, at 4¢ each.
-- TokenCentral computes no spend from logs and applies no model pricing. A metric the provider does not
-  report stays hidden. [All Usage](dashboard.md#all-usage) lists the ones that show at zero.
+- Limits, balances, and reported dollars come from the provider. The Cost card estimates a provider
+  that reports tokens but no dollars from public API list prices, and marks that slice as estimated.
+  ChatGPT's credits are priced at 4¢ each.
+- TokenCentral reads no local logs. A metric the provider does not report stays hidden.
+  [All Usage](dashboard.md#all-usage) lists the ones that show at zero.
 
 | Provider | Sign-in | Card shows |
 |---|---|---|
