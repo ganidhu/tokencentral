@@ -125,4 +125,64 @@ final class TotalSpendAggregatorTests: XCTestCase {
         XCTAssertEqual(total.totalUSD, 30.0, accuracy: 0.0001)
         XCTAssertEqual(total.totalTokens, 300_000, accuracy: 0.0001)
     }
+
+    func testTokenOnlyProviderIsCostedFromPublicPricesAndMarkedEstimated() {
+        let codex = account(.codex, "codex@1")
+        var snapshot = ProviderSnapshot(providerID: codex.id, displayName: codex.displayName, lines: [])
+        let day = UsageDay(
+            totals: UsageTotals(values: [.tokens: 1_000_000, .inputTokens: 750_000, .outputTokens: 250_000]),
+            byModel: ["gpt-5": UsageTotals(values: [.tokens: 1_000_000])]
+        )
+        snapshot.usageHistory = UsageHistory(
+            calendar: .utc, asOf: Self.dayStart.addingTimeInterval(3600),
+            days: [Self.dayStart: day]
+        )
+
+        let total = TotalSpendAggregator.total(
+            for: .today, accounts: [codex], snapshots: [codex.id: snapshot], pricing: .bundled
+        )
+        let slice = total.slices[0]
+
+        XCTAssertEqual(slice.amountUSD, 3.4375, accuracy: 0.0001, "75% at $1.25/M input and 25% at $10/M output")
+        XCTAssertTrue(slice.estimated)
+        let cost = total.projection(for: .cost)
+        XCTAssertEqual(cost.slices.first?.estimated, true)
+        XCTAssertEqual(cost.centerValue, 3.4375, accuracy: 0.0001)
+    }
+
+    func testReportedDollarsArePreferredOverAnEstimate() {
+        let cursor = account(.cursor, "cursor@1")
+        var snapshot = ProviderSnapshot(providerID: cursor.id, displayName: cursor.displayName, lines: [])
+        snapshot.usageHistory = UsageHistory(
+            calendar: .utc, asOf: Self.dayStart.addingTimeInterval(3600),
+            days: [Self.dayStart: UsageDay(
+                totals: UsageTotals(values: [.spend: 2.0, .tokens: 1_000_000]),
+                byModel: ["gpt-5": UsageTotals(values: [.tokens: 1_000_000])]
+            )]
+        )
+
+        let total = TotalSpendAggregator.total(
+            for: .today, accounts: [cursor], snapshots: [cursor.id: snapshot], pricing: .bundled
+        )
+        XCTAssertEqual(total.slices[0].amountUSD, 2.0, accuracy: 0.0001)
+        XCTAssertFalse(total.slices[0].estimated)
+    }
+
+    func testADollarFreeProviderWithUnknownModelsAddsTokensButNoCost() {
+        let cursor = account(.cursor, "cursor@1")
+        var snapshot = ProviderSnapshot(providerID: cursor.id, displayName: cursor.displayName, lines: [])
+        snapshot.usageHistory = UsageHistory(
+            calendar: .utc, asOf: Self.dayStart.addingTimeInterval(3600),
+            days: [Self.dayStart: UsageDay(
+                totals: UsageTotals(values: [.spend: 0, .tokens: 1_000]),
+                byModel: ["composer-2": UsageTotals(values: [.tokens: 1_000])]
+            )]
+        )
+
+        let total = TotalSpendAggregator.total(
+            for: .today, accounts: [cursor], snapshots: [cursor.id: snapshot], pricing: .bundled
+        )
+        XCTAssertTrue(total.projection(for: .cost).isEmpty)
+        XCTAssertEqual(total.projection(for: .tokens).centerValue, 1_000, accuracy: 0.0001)
+    }
 }

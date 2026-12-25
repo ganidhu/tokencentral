@@ -40,6 +40,12 @@ and tokens across every provider, split by provider, as a ring with a center fig
 Yesterday, or 30 Days, and Cost, Cost/MTok, or Tokens, from its own menus. Only providers that report
 the measure count toward it. **Settings → Display** can hide it.
 
+When a provider reports tokens but no dollars, its cost is estimated from its per-model token counts at
+public API list prices. The legend marks those slices `est.`, the center prefixes their total with `~`,
+and the info button names the estimated providers. Reported dollars always win over an estimate. Prices
+come from LiteLLM's public price list, refreshed at most once a day and cached on disk; offline, a
+bundled snapshot is used.
+
 One card per provider, with each account's name, plan, and metrics inside. The card holds every
 metric with data that you haven't hidden, in your order. Click **Customize** beside the gear
 to edit All Usage in place. Check the readings you want in the [menu bar](menu-bar.md). Drag handles
