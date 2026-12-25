@@ -438,7 +438,6 @@ struct SettingsGroup<Content: View>: View {
                 .allowsHitTesting(false)
         }
         .shadow(color: TokenCentralSettingsTheme.cardShadow.opacity(isHovered ? 0.95 : 0.62), radius: isHovered ? 28 : 18, y: isHovered ? 12 : 8)
-        .offset(y: isHovered ? -2 : 0)
         .animation(.easeOut(duration: 0.18), value: isHovered)
         .onHover { isHovered = $0 }
     }
